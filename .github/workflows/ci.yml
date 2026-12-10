@@ -21,7 +21,7 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
       - name: Compile bounded core
-        run: python -m py_compile src/load_shed.py tests/test_load_shed.py scripts/verify_public_core.py
+        run: python -m py_compile src/load_shed.py tests/test_load_shed.py tests/test_power_state.py scripts/verify_public_core.py
       - name: Verify bounded public core
         run: python scripts/verify_public_core.py
       - name: Verify installed CLI from outside checkout

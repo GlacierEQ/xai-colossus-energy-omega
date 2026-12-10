@@ -51,14 +51,45 @@ This scenario proposes shedding idle and batch, freeing 0.8 MW, with the
 exit code. A valid scenario with an unmet target returns its plan and
 `shortfall_mw` with `met: false`.
 
+## Plan from an Energy PowerState snapshot
+
+Call Energy's `PowerBudgetModel.export_power_state(path)` to produce a
+`glaciereq.energy.power-state.v1` snapshot. Supply a second JSON document
+with the snapshot's `snapshot_id`, one `zone_id`, and a list of circuits and
+their modeled draw in MW. Each listed circuit must already be included in
+that zone's snapshot draw. The list may omit loads. Omega carries unlisted
+draw forward and cannot shed it.
+
+```bash
+colossus-load-shed --power-state power_state.json zone-circuits.json
+```
+
+Omega calculates the requested reduction as `max(draw_kw - budget_kw, 0)`
+and carries exact decimal arithmetic through the kW-to-MW conversion. The
+response includes the modeled zone projection in kW and the circuit plan in
+MW. A snapshot mismatch, duplicate zone ID, invalid power, or a circuit list
+whose total exceeds the zone's draw returns an input error. Matching the
+snapshot ID associates the inputs for replay. Circuit membership itself
+comes from the supplied inventory.
+
 ## Verify
 
 ```bash
 python tests/test_load_shed.py
+python tests/test_power_state.py
 python scripts/verify_public_core.py
 ```
 
 The verifier runs the behavioral suite, including 1,024 integer-oracle comparisons, executes a bounded scenario, and emits `artifacts/public-core/verification.json` with a deterministic SHA-256 receipt identity.
+
+With the Omega CLI installed, an additional verifier runs the producer from
+a pinned Energy checkout, consumes the actual JSON in the installed command,
+and records the Energy revision and the snapshot's SHA-256 digest.
+
+```bash
+python scripts/verify_public_core.py --energy-checkout ../xai-colossus-energy
+```
+
 
 ## Machine contract
 
