@@ -8,13 +8,17 @@ A deterministic local policy that converts a modeled power shortfall into an ord
 
 The current bounded implementation is [`src/load_shed.py`](src/load_shed.py). Given caller-supplied circuits and a modeled amount of MW that must be freed, it:
 
-- orders circuits deterministically by declared shed priority and modeled MW;
-- proposes lower-priority loads before protected loads;
-- accumulates modeled MW until the requested shortfall is met or candidates are exhausted;
-- reports the proposed actions, modeled MW freed, whether the target was met, and the `omega` strand identity;
-- performs zero grid queries, telemetry reads, breaker commands, transfer operations, or other external actions.
+- orders circuits by descending shed priority, descending declared MW, then ascending circuit name;
+- excludes circuits marked `protected` and circuits with zero draw;
+- proposes whole-circuit shedding until the target is met or eligible loads are exhausted;
+- reports initial, freed, remaining, and protected MW along with the requested MW, shortfall, excess, and target status;
+- preserves the declared decimal power balance through the selection step.
 
-The returned `actions` array is a modeled decision record, not physical actuation.
+Priority 1 is the highest service priority. Set `protected: true` when a circuit
+must remain powered in the scenario even if the target is unreachable.
+A whole-circuit decision can free more power than requested, reported as
+`excess_mw`. The policy selects a prefix of the declared order. Its actions
+are proposals for the supplied scenario.
 
 ## Alpha / Omega relationship
 
@@ -24,6 +28,29 @@ Energy Omega answers: **given a modeled shortfall, which lower-priority modeled 
 
 The pair is complementary. Alpha provides budget/admission evidence and Omega provides a bounded response-policy proposal. They remain independently testable specialist strands. No live cross-repository runtime, utility connection, facility telemetry stream, or hardware-control path is claimed.
 
+## Run
+
+Install from this checkout with `python -m pip install .`. Pass a JSON file
+to `colossus-load-shed scenario.json`, or supply a scenario on stdin.
+
+```bash
+colossus-load-shed <<'JSON'
+{
+  "need_mw": 0.8,
+  "circuits": [
+    {"name": "idle", "mw": 0.1, "priority": 9},
+    {"name": "batch", "mw": 0.7, "priority": 8},
+    {"name": "critical", "mw": 10, "priority": 1, "protected": true}
+  ]
+}
+JSON
+```
+
+This scenario proposes shedding idle and batch, freeing 0.8 MW, with the
+10 MW critical circuit still powered. Invalid scenarios fail with a nonzero
+exit code. A valid scenario with an unmet target returns its plan and
+`shortfall_mw` with `met: false`.
+
 ## Verify
 
 ```bash
@@ -31,7 +58,7 @@ python tests/test_load_shed.py
 python scripts/verify_public_core.py
 ```
 
-The verifier runs the repository-owned behavioral test, executes a bounded scenario, and emits `artifacts/public-core/verification.json` with a deterministic SHA-256 receipt identity.
+The verifier runs the behavioral suite, including 1,024 integer-oracle comparisons, executes a bounded scenario, and emits `artifacts/public-core/verification.json` with a deterministic SHA-256 receipt identity.
 
 ## Machine contract
 

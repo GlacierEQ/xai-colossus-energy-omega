@@ -24,6 +24,21 @@ jobs:
         run: python -m py_compile src/load_shed.py tests/test_load_shed.py scripts/verify_public_core.py
       - name: Verify bounded public core
         run: python scripts/verify_public_core.py
+      - name: Verify installed CLI from outside checkout
+        run: |
+          python -m pip install --no-deps .
+          cd "${RUNNER_TEMP}"
+          colossus-load-shed > omega-plan.json <<'JSON'
+          {"need_mw":0.8,"circuits":[{"name":"idle","mw":0.1,"priority":9},{"name":"batch","mw":0.7,"priority":8},{"name":"critical","mw":10,"priority":1,"protected":true}]}
+          JSON
+          python - <<'PYTHON'
+          import json
+          from pathlib import Path
+          result = json.loads(Path("omega-plan.json").read_text())
+          assert [action["shed"] for action in result["actions"]] == ["idle", "batch"]
+          assert result["met"] and result["freed_mw"] == 0.8
+          assert result["protected_mw"] == result["remaining_mw"] == 10.0
+          PYTHON
       - name: Verify public truth boundary
         run: |
           python - <<'PY'

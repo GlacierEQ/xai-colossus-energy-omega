@@ -1,3 +1,20 @@
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "glaciereq-colossus-energy-omega"
+version = "1.0.0"
+description = "Deterministic whole-circuit load-shed scenario planner"
+requires-python = ">=3.11"
+
+[project.scripts]
+colossus-load-shed = "load_shed:main"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+py-modules = ["load_shed"]
+
 [tool.pytest.ini_options]
 pythonpath = [".", "src"]
 testpaths = ["tests"]
